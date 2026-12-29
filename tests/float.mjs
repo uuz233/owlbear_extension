@@ -39,3 +39,13 @@ test('mixed map modes, cue deduplication, fade and clear',async()=>{
  await advance(3200);assert.equal(local.size,2);
  await run('show("",3,true);queue');assert.equal(local.size,0);
 });
+test('echo keeps glyph positions and handles CJK and emoji',()=>{
+ const src=readFileSync('src/background.js','utf8');
+ const buildText=()=>new Proxy({},{get:(t,k)=>k==='build'?()=>t:function(v){t[k]=v;return this}});
+ const ctx=vm.createContext({buildText,tag:"test"});
+ const rows=vm.runInContext(src.slice(src.indexOf('const faces'),src.indexOf('function enqueue'))+
+ 'place({width:1000,height:800,min:{x:0,y:0}},{mode:"echo",size:2.5,x:50,y:20},"风🌙AB",1)',ctx);
+ assert.deepEqual(Array.from(rows,r=>r.delay),[0,150,300,355]);
+ assert.ok(rows.every(r=>r.item.layer==="PROP"&&Math.abs(r.item.rotation)<=5));
+ assert.ok(rows[0].item.position.x<rows[1].item.position.x);
+});

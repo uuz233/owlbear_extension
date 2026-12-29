@@ -18,7 +18,11 @@ function form() {
   };
 }
 function labels() {
-  $("area").hidden = $("mode").value !== "float";
+  const mode = $("mode").value;
+  $("area").hidden = mode === "fixed";
+  $("hint").textContent = mode === "echo"
+    ? "左右交替，轻微倾斜。逐字亮起，整句淡出，最多保留三句。"
+    : "左右交替出现，上下固定在指定高度。长句自动换行。";
   for (let id of ["x", "y", "spread"]) $(id + id).textContent = $(id).value + "%";
 }
 function select() {
@@ -114,7 +118,17 @@ O.onReady(async () => {
     say(cmd === "preview" ? "仅在本机预览" : "已发送到启用的地图");
   }
   $("maps").onchange = select;
-  $("mode").onchange = $("spread").oninput = labels;
+  $("spread").oninput = labels;
+  $("mode").onchange = () => {
+    if ($("mode").value === "echo" && $("face").value === "bold" && $("color").value === "#ffdea1") {
+      $("face").value = "gold";
+      $("color").value = "#e8cf72";
+    }
+    labels();
+  };
+  $("face").onchange = () => {
+    if ($("face").value === "gold") $("color").value = "#e8cf72";
+  };
   $("x").oninput = $("y").oninput = labels;
   bind("refresh", load);
   bind("center", async () => {

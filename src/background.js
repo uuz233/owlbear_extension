@@ -33,6 +33,7 @@ function desk(d) {
   window.postMessage({ moonOut: { ...d, room } }, location.origin);
 }
 const faces = {
+  gold: ["Roboto", 500, .016, .96],
   bold: ["Roboto", 700, .09, 1],
   serif: ["serif", 400, .045, .94],
   light: ["sans-serif", 300, .04, .72],
@@ -69,7 +70,47 @@ function wrap(text,limit){
   }
   return {lines,width};
 }
+// Compute the whole layout once. No message or network round-trip per glyph.
+function echo(b,c,line,n){
+  const [font,weight,stroke,alpha]=faces[c.face]||faces.gold;
+  const s=b.width*c.size/100;
+  const step=g=>s*(/^[MW@%]$/.test(g)?1.15:/^[ilI.,!' ]$/.test(g)?.45:/^[ -~]$/.test(g)?.78:1.15);
+  let rows=wrap(line,.4*b.width/s).lines;
+  if(rows.length>3)rows=wrap(line,.61*b.width/s).lines;
+  const grid=rows.map(chars);
+  const w=Math.max(...grid.map(row=>row.reduce((x,g)=>x+step(g),0)));
+  const h=grid.length*s*1.4;
+  const angle=10*((n*.618034+.2)%1)-5;
+  const a=angle*Math.PI/180,co=Math.cos(a),si=Math.sin(a);
+  const clamp=(v,len,m)=>Math.max(Math.min(m,len/2),Math.min(v,len-m));
+  const side=n%2?-1:1;
+  const x=clamp(b.width*(c.x/100+side*(c.spread||70)/200*(.84+.16*((n*.43)%1))),b.width,(w*co+h*Math.abs(si))/2+s*.4);
+  const y=clamp(b.height*c.y/100+(Math.floor(n/2)%2?1:-1)*s*.85,b.height,(h*co+w*Math.abs(si))/2+s*.25);
+  const records=[];
+  let delay=0;
+  grid.forEach((row,j)=>{
+    let dx=-w/2;
+    const dy=j*s*1.4-h/2;
+    for(const g of row){
+      if(g.trim()){
+        const item=buildText().name(tag).textType("PLAIN").plainText(g)
+          .width(2*s).height(2*s).padding(0).fontSize(s).fontFamily(font).fontWeight(weight)
+          .fillColor(c.color||"#e8cf72").strokeColor("#191321").strokeWidth(s*stroke)
+          .textAlign("LEFT").textAlignVertical("TOP").rotation(angle)
+          .position({x:b.min.x+x+dx*co-dy*si,y:b.min.y+y+dx*si+dy*co})
+          .layer("PROP").locked(true).disableHit(true).fillOpacity(0).strokeOpacity(0).build();
+        records.push({item,floating:true,alpha,delay});
+      }
+      dx+=step(g);
+      delay+=/^[ -~]$/.test(g)?55:150;
+    }
+  });
+  // Leave reading time even for a long line in the short local preview.
+  for(const r of records)r.delay*=Math.min(1,2200/delay);
+  return records;
+}
 function place(b,c,line,n) {
+  if(c.mode==="echo")return echo(b,c,line,n);
   const floating = c.mode === "float";
   const [font,weight,stroke,alpha] = faces[c.face] || faces.bold;
   const clamp = (x,m)=>Math.max(m,Math.min(1-m,x));
@@ -106,7 +147,7 @@ async function tick(){
   const now=performance.now(), expired=[], updates=[];
   for(const [id,r] of live){
     if(now>=r.end) expired.push(id);
-    else if(!r.done || now>r.end-1800) updates.push(id);
+    else if(now>=r.born && (!r.done || now>r.end-1800)) updates.push(id);
   }
   await remove(expired);
   if(updates.length && ready) await O.scene.local.updateItems(updates,items=>{
@@ -114,7 +155,7 @@ async function tick(){
       const r=live.get(i.id);
       if(!r)continue;
       const age=now-r.born;
-      const t=Math.min(1,age/(r.floating?1100:280),(r.end-now)/1800);
+      const t=Math.min(1,age/(r.delay!=null?60:r.floating?1100:280),(r.end-now)/1800);
       const a=r.alpha*t*t*(3-2*t);
       i.text.style.fillOpacity=i.text.style.strokeOpacity=a;
       r.done=t===1;
@@ -132,18 +173,22 @@ function render(line,config=anchors,trail=false,n=cue){
     if(!ready||v!==version)return;
     const old=[];
     for(const [id,r] of live){
-      if(trail && r.floating && n-r.cue<2 && n>=r.cue)
-        r.end=Math.min(r.end,performance.now()+1800);
+      if(trail && r.floating && n-r.cue<(r.delay!=null?3:2) && n>=r.cue)
+        {
+          const now=performance.now();
+          r.end=Math.min(r.end,now+1800);
+          if(r.born>now)r.born=now;
+        }
       else old.push(id);
     }
     await remove(old);
     if(!line||!ready||v!==version)return;
     const maps=await O.scene.items.getItems(i=>i.type==="IMAGE"&&i.layer==="MAP"&&i.visible&&config[i.id]?.on);
-    const records=await Promise.all(maps.map(async m=>place(await O.scene.items.getItemBounds([m.id]),config[m.id],line,n)));
+    const records=(await Promise.all(maps.map(async m=>place(await O.scene.items.getItemBounds([m.id]),config[m.id],line,n)))).flat();
     if(!records.length||v!==version)return;
     await O.scene.local.addItems(records.map(r=>r.item));
     const born=performance.now();
-    for(const r of records)live.set(r.item.id,{...r,born,end:r.floating && config!==anchors?born+4500:Infinity,cue:n});
+    for(const r of records)live.set(r.item.id,{...r,born:born+(r.delay||0),end:r.floating && config!==anchors?born+4500:Infinity,cue:n});
     schedule();
   });
 }
