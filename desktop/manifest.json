@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "月幕 · DM 桌面助手",
+  "version": "1.0.0",
+  "description": "从已授权的本地播放源向 Owlbear 同步音乐和字幕",
+  "host_permissions": ["http://127.0.0.1/*"],
+  "action": { "default_title": "连接当前 Owlbear 房间" },
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://uuz233.github.io/owlbear_extension/background.html*"
+      ],
+      "all_frames": true,
+      "js": ["relay.js"]
+    }
+  ]
+}

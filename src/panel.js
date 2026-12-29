@@ -1,0 +1,134 @@
+import O from "@owlbear-rodeo/sdk";
+const $ = (id) => document.getElementById(id),
+  key = "io.uuz233.moon/anchors";
+let bc,
+  maps = [],
+  cfg = {};
+function say(t) {
+  $("status").textContent = t;
+}
+function form() {
+  return {
+    x: +$("x").value,
+    y: +$("y").value,
+    size: +$("size").value,
+    color: $("color").value,
+    on: $("on").checked,
+  };
+}
+function labels() {
+  for (let id of ["x", "y"]) $(id + id).textContent = $(id).value + "%";
+}
+function select() {
+  const c = cfg[$("maps").value] || {
+    x: 50,
+    y: 85,
+    size: 2.5,
+    color: "#ffdea1",
+    on: true,
+  };
+  for (let k of ["x", "y", "size", "color"]) $(k).value = c[k];
+  $("on").checked = c.on;
+  labels();
+  $("count").textContent =
+    "已启用 " +
+    maps.filter((m) => cfg[m.id]?.on).length +
+    " / " +
+    maps.length +
+    " 张地图 · 每张单独保存";
+}
+async function load() {
+  if (!(await O.scene.isReady())) return say("先打开场景");
+  const prev = $("maps").value,
+    chosen = await O.player.getSelection();
+  maps = await O.scene.items.getItems(
+    (i) => i.layer === "MAP" && i.type === "IMAGE",
+  );
+  cfg = (await O.scene.getMetadata())[key] || {};
+  $("maps").replaceChildren(
+    ...maps.map(
+      (m, i) =>
+        new Option(i + 1 + " · " + m.name + " · " + m.id.slice(0, 4), m.id),
+    ),
+  );
+  $("maps").value =
+    maps.find((m) => chosen?.includes(m.id))?.id ||
+    maps.find((m) => m.id === prev)?.id ||
+    maps[0]?.id ||
+    "";
+  select();
+  say(maps.length ? "位置按地图宽高百分比计算" : "未找到地图图层中的图片");
+}
+function bind(id, fn) {
+  $(id).onclick = () =>
+    Promise.resolve()
+      .then(fn)
+      .catch((e) => say(e.message));
+}
+O.onReady(async () => {
+  bc = new BroadcastChannel(
+    "moon-" + O.room.id + "-" + (await O.player.getConnectionId()),
+  );
+  const gm = (await O.player.getRole()) === "GM";
+  $(gm ? "gm" : "pl").hidden = false;
+  bc.onmessage = ({ data: d }) => {
+    if (d.status) $(gm ? "bridge" : "status").textContent = d.status;
+  };
+  bc.postMessage({ cmd: "status" });
+  if (!gm) {
+    say("等候 DM 播放");
+    bind("hear", () =>
+      bc.postMessage({ cmd: "listen", v: +$("vol").value / 100 }),
+    );
+    $("vol").oninput = () =>
+      bc.postMessage({ cmd: "volume", v: +$("vol").value / 100 });
+    bind("leave", () => bc.postMessage({ cmd: "leave" }));
+    return;
+  }
+  $("maps").onchange = select;
+  $("x").oninput = $("y").oninput = labels;
+  bind("refresh", load);
+  bind("center", async () => {
+    const id = $("maps").value;
+    if (!id) return;
+    const b = await O.scene.items.getItemBounds([id]),
+      p = await O.viewport.inverseTransformPoint({
+        x: (await O.viewport.getWidth()) / 2,
+        y: (await O.viewport.getHeight()) / 2,
+      });
+    if (["x", "y"].some((k) => p[k] < b.min[k] || p[k] > b.max[k]))
+      return say("视野中心不在所选地图上");
+    for (const k of ["x", "y"])
+      $(k).value = (100 * (p[k] - b.min[k])) / (b.max[k] - b.min[k]);
+    labels();
+    bc.postMessage({ cmd: "preview", id, c: form() });
+  });
+  bind("save", async () => {
+    const id = $("maps").value;
+    if (!maps.some((m) => m.id === id)) return;
+    const latest = (await O.scene.getMetadata())[key] || {};
+    cfg = { ...latest, [id]: form() };
+    await O.scene.setMetadata({ [key]: cfg });
+    select();
+    say("已保存 · " + $("maps").selectedOptions[0].text);
+  });
+  for (const [id, cmd] of [
+    ["test", "preview"],
+    ["demo", "demo"],
+    ["clear", "clear"],
+  ])
+    bind(id, () => {
+      if (cmd === "demo" && !maps.some((m) => cfg[m.id]?.on))
+        return say("请先保存一个启用的位置");
+      bc.postMessage({ cmd, id: $("maps").value, c: form() });
+    });
+  O.scene.onReadyChange((ok) => {
+    if (ok) load();
+    else {
+      $("maps").replaceChildren();
+      maps = [];
+      say("等待场景");
+    }
+  });
+  await load();
+});

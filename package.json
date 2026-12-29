@@ -1,0 +1,18 @@
+{
+  "name": "owlbear-extension",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "build": "esbuild src/panel.js src/background.js --bundle --outdir=docs && esbuild src/desk.js --bundle --outfile=desktop/desk.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@owlbear-rodeo/sdk": "^3.1.0",
+    "esbuild": "^0.28.2"
+  }
+}

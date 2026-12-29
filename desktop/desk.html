@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><link rel="stylesheet" href="style.css" /><title>
+    月幕 · DM 控制台
+  </title>
+  <h2>☾　月幕　·　DM 控制台</h2>
+  <output id="room">正在连接房间…</output
+  ><button id="retry">重新连接</button>
+  <section>
+    <b>音乐来源</b>
+    <div class="row">
+      <select id="mode">
+        <option value="app">网易云 / QQ 音乐 · Windows 桌面</option>
+        <option value="file">本地音频文件</option>
+      </select>
+    </div>
+    <div id="app">
+      <p>
+        启动 Now Playing
+        和音乐播放器。仅共享你有权使用的音频和字幕。只要字幕可跳过音频共享。
+      </p>
+      <button id="sync">连接本机歌词</button><output id="song"></output>
+    </div>
+    <div id="file" hidden>
+      <input type="file" id="music" accept="audio/*" /><audio
+        controls
+        id="player"
+      ></audio
+      ><label><input type="checkbox" id="loop" />循环</label>
+    </div>
+    <div class="row">
+      <button id="share" class="main">共享音频</button
+      ><button id="end" class="stop">停止共享</button>
+    </div>
+    <small
+      >桌面模式请勾选共享音频。选整个屏幕会收录所有系统声音，建议使用单独的音乐标签页或独立输出。画面不会发送。</small
+    >
+    <output id="audio"></output><output id="peers"></output>
+  </section>
+  <section>
+    <b>字幕</b>
+    <div class="row">
+      <label>备选 LRC</label><input type="file" id="lrc" accept=".lrc,.txt" />
+    </div>
+    <div class="row">
+      <label><input id="translation" type="checkbox" checked /> 同显翻译</label
+      ><label
+        >提前毫秒
+        <input
+          type="number"
+          id="offset"
+          step="100"
+          min="-10000"
+          max="10000"
+          value="0"
+          style="width: 90px"
+      /></label>
+    </div>
+    <div id="preview"></div>
+    <div class="row">
+      <button id="go" class="main">向房间显示字幕</button
+      ><button id="hide">停止字幕</button>
+    </div>
+    <div class="row">
+      <input
+        id="custom"
+        placeholder="临时战斗台词"
+        maxlength="140"
+        style="flex: 3"
+      /><button id="once">发送 5 秒</button>
+    </div>
+  </section>
+  <script src="desk.js"></script>
+</html>

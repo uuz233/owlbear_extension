@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8>
+<script>
+const maps=['aa','bb'].map((id,i)=>({id,type:'IMAGE',layer:'MAP',visible:true,name:'同名地图',position:{x:2000*i,y:0}}))
+let metadata={},local={},out=[],unknown=[]
+onmessage=e=>{
+const {id,data,nonce}=e.data;if(!nonce)return
+let r={}
+switch(id.slice(4)){
+case 'PLAYER_GET_ROLE':r.role='GM';break
+case 'PLAYER_GET_CONNECTION_ID':r.connectionId='a';break
+case 'PLAYER_GET_SELECTION':r.selection=[];break
+case 'SCENE_IS_READY':r.ready=true;break
+case 'SCENE_ITEMS_GET_ALL_ITEMS':r.items=maps;break
+case 'SCENE_GET_METADATA':r.metadata=metadata;break
+case 'SCENE_SET_METADATA':Object.assign(metadata,data.update);frames[0].postMessage({id:'OBR_SCENE_METADATA_EVENT_CHANGE',data:{metadata}},'*');break
+case 'SCENE_ITEMS_GET_ITEM_BOUNDS':{let x=data.ids[0]==='aa'?0:2000;r.bounds={min:{x,y:0},max:{x:x+1000,y:800},width:1000,height:800};break}
+case 'SCENE_LOCAL_GET_ALL_ITEMS':r.items=Object.values(local);break
+case 'SCENE_LOCAL_GET_ITEMS':r.items=data.ids.map(i=>local[i]);break
+case 'SCENE_LOCAL_ADD_ITEMS':for(const i of data.items)local[i.id]=i;break
+case 'SCENE_LOCAL_DELETE_ITEMS':for(const i of data.ids)delete local[i];break
+case 'SCENE_LOCAL_UPDATE_ITEMS':for(const i of data.updates)Object.assign(local[i.id],i);break
+case 'BROADCAST_SEND_MESSAGE':out.push(data.data);break
+default:unknown.push(id)
+}
+e.source.postMessage({id:id+'_RESPONSE'+nonce,data:r},'*')
+}
+</script><body><script>
+for(let page of ['background','panel']){
+ const f=document.createElement('iframe');f.width=350;f.height=530;f.src='https://uuz233.github.io/owlbear_extension/'+page+'.html?obrref='+encodeURIComponent(btoa(location.origin+' sample'))
+ f.onload=()=>f.contentWindow.postMessage({id:'OBR_READY',data:{ref:'abc',userId:'1'}},'*');document.body.append(f)
+}
+</script>
