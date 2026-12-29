@@ -13,11 +13,13 @@ function form() {
     y: +$("y").value,
     size: +$("size").value,
     color: $("color").value,
+    mode: $("mode").value, face: $("face").value, spread: +$("spread").value,
     on: $("on").checked,
   };
 }
 function labels() {
-  for (let id of ["x", "y"]) $(id + id).textContent = $(id).value + "%";
+  $("area").hidden = $("mode").value !== "float";
+  for (let id of ["x", "y", "spread"]) $(id + id).textContent = $(id).value + "%";
 }
 function select() {
   const c = cfg[$("maps").value] || {
@@ -28,6 +30,9 @@ function select() {
     on: true,
   };
   for (let k of ["x", "y", "size", "color"]) $(k).value = c[k];
+  $("mode").value = c.mode || "fixed";
+  $("face").value = c.face || "bold";
+  $("spread").value = c.spread || 70;
   $("on").checked = c.on;
   labels();
   $("count").textContent =
@@ -109,6 +114,7 @@ O.onReady(async () => {
     say(cmd === "preview" ? "仅在本机预览" : "已发送到启用的地图");
   }
   $("maps").onchange = select;
+  $("mode").onchange = $("spread").oninput = labels;
   $("x").oninput = $("y").oninput = labels;
   bind("refresh", load);
   bind("center", async () => {
