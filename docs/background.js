@@ -4469,7 +4469,6 @@
         const s = b.width * c.size / 100;
         let layout = wrap(line, (floating ? 0.45 : 0.9) * b.width / s);
         if (layout.lines.length > 3) layout = wrap(line, (floating ? 0.72 : 0.9) * b.width / s);
-        const glyphs = chars(layout.lines.join("\n"));
         const w = floating ? Math.min(0.96 * b.width, (layout.width + 1) * s) : 0.94 * b.width;
         const h = Math.max(floating ? 0 : 4, layout.lines.length * 1.5 + 0.3) * s;
         const margin = w / b.width / 2 + 0.01;
@@ -4477,8 +4476,8 @@
         const edge = 0.17 * (n * 0.618034 % 1);
         const x = floating ? left + (right - left) * (n % 2 ? edge : 1 - edge) : c.x / 100;
         const y = clamp(c.y / 100, Math.min(0.5, h / b.height / 2 + 0.01));
-        const item = buildText().name(tag).textType("PLAIN").plainText(floating ? glyphs[0] : layout.lines.join("\n")).width(w).height(h).padding(0).fontSize(s).fontFamily(font).fontWeight(weight).fillColor(c.color).strokeColor("#090810").strokeWidth(s * stroke).textAlign(floating ? "LEFT" : "CENTER").textAlignVertical(floating ? "TOP" : "MIDDLE").position({ x: b.min.x + b.width * x - w / 2, y: b.min.y + b.height * y - h / 2 }).layer(floating ? "PROP" : "TEXT").locked(true).disableHit(true).fillOpacity(0).strokeOpacity(0).build();
-        return { item, floating, glyphs, duration: Math.min(1900, glyphs.length * 78), alpha: alpha * (floating ? 0.86 : 1) };
+        const item = buildText().name(tag).textType("PLAIN").plainText(layout.lines.join("\n")).width(w).height(h).padding(0).fontSize(s).fontFamily(font).fontWeight(weight).fillColor(c.color).strokeColor("#090810").strokeWidth(s * stroke).textAlign(floating ? "LEFT" : "CENTER").textAlignVertical(floating ? "TOP" : "MIDDLE").position({ x: b.min.x + b.width * x - w / 2, y: b.min.y + b.height * y - h / 2 }).layer(floating ? "PROP" : "TEXT").locked(true).disableHit(true).fillOpacity(0).strokeOpacity(0).build();
+        return { item, floating, alpha: alpha * (floating ? 0.86 : 1) };
       }
       function enqueue(fn) {
         queue = queue.then(fn).catch((e) => report("\u5B57\u5E55\u9519\u8BEF " + e.message));
@@ -4501,15 +4500,10 @@
             const r = live.get(i.id);
             if (!r) continue;
             const age = now - r.born;
-            const t = Math.min(1, age / (r.floating ? 350 : 280), (r.end - now) / 1800);
+            const t = Math.min(1, age / (r.floating ? 1100 : 280), (r.end - now) / 1800);
             const a = r.alpha * t * t * (3 - 2 * t);
             i.text.style.fillOpacity = i.text.style.strokeOpacity = a;
-            if (r.floating) {
-              const length = r.glyphs.length;
-              const count = Math.ceil(length * Math.min(1, age / r.duration, (r.end - now) / 1650));
-              i.text.plainText = r.glyphs.slice(0, Math.max(1, count)).join("");
-            }
-            r.done = t === 1 && (!r.floating || age >= r.duration);
+            r.done = t === 1;
           }
         });
         schedule();

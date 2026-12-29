@@ -8,7 +8,7 @@ test('mixed map modes, cue deduplication, fade and clear',async()=>{
  let time=0,seq=0;
  function buildText(){
    const i={id:++seq,text:{style:{}}};
-   return new Proxy({}, {get:(_,k)=>k==='build'?()=>i:function(v){i[k]=v;return this}});
+   return new Proxy({}, {get:(_,k)=>k==='build'?()=>i:function(v){if(k==="plainText")i.text.plainText=v;else i[k]=v;return this}});
  }
  const scene={items:{getItems:f=>maps.filter(f),getItemBounds:()=>({min:{x:0,y:0},width:1000,height:800})},
  local:{addItems:a=>a.forEach(i=>local.set(i.id,structuredClone(i))),
@@ -24,8 +24,8 @@ test('mixed map modes, cue deduplication, fade and clear',async()=>{
  ctx.long=long;
  const card=run('place({min:{x:0,y:0},width:1000,height:800},anchors.b,long,1)');
  assert.equal(card.item.fontSize,25);
- assert.ok(card.glyphs.includes("\n"));
- assert.equal(card.glyphs.join("").replaceAll("\n",""),long);
+ assert.ok(card.item.text.plainText.includes("\n"));
+ assert.equal(card.item.text.plainText.replaceAll("\n",""),long);
  assert.equal(run('wrap("one two three",5).lines.join("|")'),"one two|three");
  assert.equal(a.layer,'TEXT');assert.equal(a.text.style.fillOpacity,1);
  assert.equal(b.layer,'PROP');assert.equal(b.fontFamily,'serif');
@@ -33,8 +33,8 @@ test('mixed map modes, cue deduplication, fade and clear',async()=>{
  await advance(1300);assert.ok(b.position.y===y && b.text.plainText==='第一句');
  await run('show("第一句",1);queue');assert.equal(seq,3);
  await run('show("第二句",2);queue');assert.equal(local.size,3);
- await advance(1340);assert.equal([...local.values()].at(-1).text.plainText,"第");
- await advance(2200);assert.ok(b.text.plainText.length<3);assert.ok(b.text.style.fillOpacity<.5);
+ await advance(1340);assert.equal([...local.values()].at(-1).text.plainText,"第二句");assert.ok([...local.values()].at(-1).text.style.fillOpacity<.1);
+ await advance(2200);assert.equal(b.text.plainText,"第一句");assert.ok(b.text.style.fillOpacity<.5);
  assert.notEqual([...local.values()].at(-1).position.x,b.position.x);
  await advance(3200);assert.equal(local.size,2);
  await run('show("",3,true);queue');assert.equal(local.size,0);
