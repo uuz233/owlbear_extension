@@ -4177,7 +4177,9 @@
         };
       }
       function labels() {
-        $("area").hidden = $("mode").value !== "float";
+        const mode = $("mode").value;
+        $("area").hidden = mode === "fixed";
+        $("hint").textContent = mode === "echo" ? "\u5DE6\u53F3\u4EA4\u66FF\uFF0C\u8F7B\u5FAE\u503E\u659C\u3002\u9010\u5B57\u4EAE\u8D77\uFF0C\u6574\u53E5\u6DE1\u51FA\uFF0C\u6700\u591A\u4FDD\u7559\u4E09\u53E5\u3002" : "\u5DE6\u53F3\u4EA4\u66FF\u51FA\u73B0\uFF0C\u4E0A\u4E0B\u56FA\u5B9A\u5728\u6307\u5B9A\u9AD8\u5EA6\u3002\u957F\u53E5\u81EA\u52A8\u6362\u884C\u3002";
         for (let id of ["x", "y", "spread"]) $(id + id).textContent = $(id).value + "%";
       }
       function select() {
@@ -4260,7 +4262,17 @@
           say(cmd === "preview" ? "\u4EC5\u5728\u672C\u673A\u9884\u89C8" : "\u5DF2\u53D1\u9001\u5230\u542F\u7528\u7684\u5730\u56FE");
         }
         $("maps").onchange = select;
-        $("mode").onchange = $("spread").oninput = labels;
+        $("spread").oninput = labels;
+        $("mode").onchange = () => {
+          if ($("mode").value === "echo" && $("face").value === "bold" && $("color").value === "#ffdea1") {
+            $("face").value = "gold";
+            $("color").value = "#e8cf72";
+          }
+          labels();
+        };
+        $("face").onchange = () => {
+          if ($("face").value === "gold") $("color").value = "#e8cf72";
+        };
         $("x").oninput = $("y").oninput = labels;
         bind("refresh", load);
         bind("center", async () => {

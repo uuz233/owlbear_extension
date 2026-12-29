@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><link rel="stylesheet" href="style.css" /><title>
     月幕
   </title>
-  <h2>☾　月幕　·　Battle Lyrics · 1.1.2</h2>
+  <h2>☾　月幕　·　Battle Lyrics · 1.2.0</h2>
   <output id="status">等待 Owlbear 房间…</output>
   <main hidden id="gm">
     <section>
@@ -13,12 +13,13 @@
       </div>
       <label><input type="checkbox" id="on" checked /> 在这张地图上显示</label>
       <div class="row"><label for="mode">位置</label><select style="flex:1" id="mode">
-        <option value="fixed">固定位置</option><option value="float">背景浮现 · 整句淡入淡出</option></select></div>
+        <option value="fixed">固定位置</option><option value="float">背景浮现 · 整句淡入淡出</option><option value="echo">逐字显现 · 余韵消散</option></select></div>
       <div class="row"><label for="face">字效</label><select style="flex:1" id="face">
+        <option value="gold">暖金 · 轻描边</option>
         <option value="bold">粗黑 · 清晰描边</option><option value="serif">衬线 · 柔和细描边</option>
         <option value="light">细黑 · 半透明</option><option value="mono">等宽 · 加粗重描边</option></select></div>
       <div id="area" hidden>
-        <small>左右交替出现，上下固定在指定高度。长句自动换行。</small>
+        <small id="hint">左右交替出现，上下固定在指定高度。长句自动换行。</small>
         <div class="row"><label for="spread">横向范围</label><input id="spread" style="flex:1" type="range" min="10" max="100" step="5"><span id="spreadspread"></span></div>
       </div>
       <div class="row">
@@ -76,5 +77,5 @@
       </p>
     </section>
   </main>
-  <script src="panel.js?v=112"></script>
+  <script src="panel.js?v=120"></script>
 </html>
