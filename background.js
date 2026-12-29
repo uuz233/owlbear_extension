@@ -4431,25 +4431,54 @@
       var preview = 0;
       var timer;
       var live = /* @__PURE__ */ new Map();
+      var segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("zh", { granularity: "grapheme" }) : null;
+      function chars(text) {
+        return segmenter ? Array.from(segmenter.segment(text), (p) => p.segment) : Array.from(text);
+      }
+      function wrap(text, limit) {
+        let width = 0;
+        const lines = [];
+        const unit = (g) => /^[MW@%]$/.test(g) ? 1.05 : /^[ -~]$/.test(g) ? 0.68 : 1.06;
+        for (const paragraph of text.split(/\r?\n/)) {
+          let flush = function() {
+            lines.push(row.trimEnd());
+            width = Math.max(width, used);
+            row = "";
+            used = 0;
+          };
+          let row = "", used = 0;
+          for (const token of paragraph.match(/[a-zA-Z0-9’'-]+|[^a-zA-Z0-9’'-]+/gu) || []) {
+            const parts = chars(token);
+            if (/^[a-zA-Z0-9]/.test(token) && used && used + parts.reduce((a, g) => a + unit(g), 0) > limit) flush();
+            for (const g of parts) {
+              if (used + unit(g) > limit && !/^[，。！？、；：,.!?]$/.test(g)) flush();
+              if (!used && !g.trim()) continue;
+              row += g;
+              used += unit(g);
+            }
+          }
+          flush();
+        }
+        return { lines, width };
+      }
       function place(b, c, line, n) {
         const floating = c.mode === "float";
         const [font, weight, stroke, alpha] = faces[c.face] || faces.bold;
         const clamp = (x2, m) => Math.max(m, Math.min(1 - m, x2));
         const spread = (c.spread || 70) / 100;
-        const rows = line.split("\n");
-        const units = Math.max(...rows.map((r) => Array.from(r).reduce((a, ch) => a + (ch.charCodeAt(0) < 128 ? 0.72 : 1.05), 0)));
-        const size = b.width * c.size / 100;
-        const s = floating ? Math.min(size * (0.9 + 0.2 * (n * 0.37 % 1)), b.width * 0.9 / (units + 2), b.height * 0.65 / (rows.length * 1.6 + 1)) : size;
-        const w = floating ? Math.min(0.94 * b.width, (units + 2) * s) : 0.94 * b.width;
-        const h = floating ? (rows.length * 1.6 + 1) * s : s * 4;
-        function offset(center, margin, fraction) {
-          const low = clamp(center - spread / 2, margin), high = clamp(center + spread / 2, margin);
-          return low + (high - low) * fraction;
-        }
-        const x = floating ? offset(c.x / 100, w / b.width / 2 + 0.01, n * 0.618034 % 1) : c.x / 100;
-        const y = floating ? offset(c.y / 100, h / b.height / 2 + 0.04, n * 0.414214 % 1) : c.y / 100;
-        const item = buildText().name(tag).textType("PLAIN").plainText(line).width(w).height(h).padding(0).fontSize(s).fontFamily(font).fontWeight(weight).fillColor(c.color).strokeColor("#090810").strokeWidth(s * stroke).textAlign("CENTER").textAlignVertical("MIDDLE").position({ x: b.min.x + b.width * x - w / 2, y: b.min.y + b.height * y - h / 2 }).layer(floating ? "PROP" : "TEXT").locked(true).disableHit(true).fillOpacity(0).strokeOpacity(0).build();
-        return { item, floating, alpha: alpha * (floating ? 0.86 : 1), drift: floating ? Math.min(s, b.height * 0.028) : 0 };
+        const s = b.width * c.size / 100;
+        let layout = wrap(line, (floating ? 0.45 : 0.9) * b.width / s);
+        if (layout.lines.length > 3) layout = wrap(line, (floating ? 0.72 : 0.9) * b.width / s);
+        const glyphs = chars(layout.lines.join("\n"));
+        const w = floating ? Math.min(0.96 * b.width, (layout.width + 1) * s) : 0.94 * b.width;
+        const h = Math.max(floating ? 0 : 4, layout.lines.length * 1.5 + 0.3) * s;
+        const margin = w / b.width / 2 + 0.01;
+        const left = clamp(c.x / 100 - spread / 2, margin), right = clamp(c.x / 100 + spread / 2, margin);
+        const edge = 0.17 * (n * 0.618034 % 1);
+        const x = floating ? left + (right - left) * (n % 2 ? edge : 1 - edge) : c.x / 100;
+        const y = clamp(c.y / 100, Math.min(0.5, h / b.height / 2 + 0.01));
+        const item = buildText().name(tag).textType("PLAIN").plainText(floating ? glyphs[0] : layout.lines.join("\n")).width(w).height(h).padding(0).fontSize(s).fontFamily(font).fontWeight(weight).fillColor(c.color).strokeColor("#090810").strokeWidth(s * stroke).textAlign(floating ? "LEFT" : "CENTER").textAlignVertical(floating ? "TOP" : "MIDDLE").position({ x: b.min.x + b.width * x - w / 2, y: b.min.y + b.height * y - h / 2 }).layer(floating ? "PROP" : "TEXT").locked(true).disableHit(true).fillOpacity(0).strokeOpacity(0).build();
+        return { item, floating, glyphs, duration: Math.min(1900, glyphs.length * 78), alpha: alpha * (floating ? 0.86 : 1) };
       }
       function enqueue(fn) {
         queue = queue.then(fn).catch((e) => report("\u5B57\u5E55\u9519\u8BEF " + e.message));
@@ -4464,7 +4493,7 @@
         const now = performance.now(), expired = [], updates = [];
         for (const [id, r] of live) {
           if (now >= r.end) expired.push(id);
-          else if (r.floating || !r.done) updates.push(id);
+          else if (!r.done || now > r.end - 1800) updates.push(id);
         }
         await remove(expired);
         if (updates.length && ready) await lib_default.scene.local.updateItems(updates, (items) => {
@@ -4472,21 +4501,25 @@
             const r = live.get(i.id);
             if (!r) continue;
             const age = now - r.born;
-            const t = Math.min(1, age / (r.floating ? 1100 : 280), (r.end - now) / 1800);
+            const t = Math.min(1, age / (r.floating ? 350 : 280), (r.end - now) / 1800);
             const a = r.alpha * t * t * (3 - 2 * t);
             i.text.style.fillOpacity = i.text.style.strokeOpacity = a;
-            i.position.y = r.item.position.y - r.drift * Math.min(1, age / 6500);
-            r.done = t === 1;
+            if (r.floating) {
+              const length = r.glyphs.length;
+              const count = Math.ceil(length * Math.min(1, age / r.duration, (r.end - now) / 1650));
+              i.text.plainText = r.glyphs.slice(0, Math.max(1, count)).join("");
+            }
+            r.done = t === 1 && (!r.floating || age >= r.duration);
           }
         });
         schedule();
       }
       function schedule() {
-        if (!timer && [...live.values()].some((r) => r.floating || !r.done))
+        if (!timer && [...live.values()].some((r) => !r.done || isFinite(r.end)))
           timer = setTimeout(() => {
             timer = null;
             enqueue(tick);
-          }, 65);
+          }, 40);
       }
       function render(line, config = anchors, trail = false, n = cue) {
         const v = ++version;
@@ -4494,7 +4527,7 @@
           if (!ready || v !== version) return;
           const old = [];
           for (const [id, r] of live) {
-            if (trail && line && r.floating && n - r.cue < 3 && n > r.cue)
+            if (trail && r.floating && n - r.cue < 2 && n >= r.cue)
               r.end = Math.min(r.end, performance.now() + 1800);
             else old.push(id);
           }
@@ -4505,23 +4538,23 @@
           if (!records.length || v !== version) return;
           await lib_default.scene.local.addItems(records.map((r) => r.item));
           const born = performance.now();
-          for (const r of records) live.set(r.item.id, { ...r, born, end: Infinity, cue: n });
+          for (const r of records) live.set(r.item.id, { ...r, born, end: r.floating && config !== anchors ? born + 4500 : Infinity, cue: n });
           schedule();
         });
       }
-      function show(t, n) {
+      function show(t, n, clear = false) {
         clearTimeout(expiry);
-        if (t !== last || n !== cue || !t) {
+        if (t !== last || n !== cue) {
           last = t;
           cue = n;
-          render(t, anchors, true);
+          render(t, anchors, !clear);
         }
-        if (t) expiry = setTimeout(() => show("", cue), 6500);
+        if (t) expiry = setTimeout(() => show("", cue + 1), 6500);
       }
       function push(t, force = false) {
         const targets = Object.keys(anchors).filter((k) => anchors[k]?.on);
-        show(t, cue + Number(force || t !== last));
-        send({ kind: "line", t, targets, n: cue });
+        show(t, cue + Number(force || t !== last), force && !t);
+        send({ kind: "line", t, targets, n: cue, clear: force && !t });
       }
       function closeAudio() {
         if (pc) pc.close();
@@ -4593,7 +4626,7 @@
           }
           if (player.role !== "GM" || gm) return;
           if (d.kind === "line" && typeof d.t === "string" && Array.isArray(d.targets))
-            show(d.targets.some((id) => anchors[id]?.on) ? d.t : "", Number.isSafeInteger(d.n) ? d.n : cue + Number(d.t !== last));
+            show(d.targets.some((id) => anchors[id]?.on) ? d.t : "", Number.isSafeInteger(d.n) ? d.n : cue + Number(d.t !== last), d.clear);
           if (d.kind === "offer" && listen)
             connect(d, from).catch((e) => report(e.message));
           if (d.kind === "end" && from === activeGM) {
@@ -4625,13 +4658,13 @@
             const v = version;
             setTimeout(() => {
               if (version === v) render(last);
-            }, 4e3);
+            }, 4600);
           }
           if (d.cmd === "demo" && sample) {
             push(sample, true);
           }
           if (d.cmd === "clear") {
-            push("");
+            push("", true);
             desk({ kind: "clear" });
           }
         };
