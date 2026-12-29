@@ -4179,7 +4179,7 @@
       function labels() {
         const mode = $("mode").value;
         $("area").hidden = mode === "fixed";
-        $("hint").textContent = mode === "echo" ? "\u5DE6\u53F3\u4EA4\u66FF\uFF0C\u8F7B\u5FAE\u503E\u659C\u3002\u9010\u5B57\u4EAE\u8D77\uFF0C\u6574\u53E5\u6DE1\u51FA\uFF0C\u6700\u591A\u4FDD\u7559\u4E09\u53E5\u3002" : "\u5DE6\u53F3\u4EA4\u66FF\u51FA\u73B0\uFF0C\u4E0A\u4E0B\u56FA\u5B9A\u5728\u6307\u5B9A\u9AD8\u5EA6\u3002\u957F\u53E5\u81EA\u52A8\u6362\u884C\u3002";
+        $("hint").textContent = mode === "echo" ? "\u5DE6\u53F3\u4EA4\u66FF\uFF0C\u8F7B\u5FAE\u503E\u659C\u3002\u4E2D\u6587\u9010\u5B57\u3001\u82F1\u6587\u9010\u8BCD\u4EAE\u8D77\uFF0C\u6574\u53E5\u6DE1\u51FA\uFF0C\u6700\u591A\u4FDD\u7559\u4E09\u53E5\u3002" : "\u5DE6\u53F3\u4EA4\u66FF\u51FA\u73B0\uFF0C\u4E0A\u4E0B\u56FA\u5B9A\u5728\u6307\u5B9A\u9AD8\u5EA6\u3002\u957F\u53E5\u81EA\u52A8\u6362\u884C\u3002";
         for (let id of ["x", "y", "spread"]) $(id + id).textContent = $(id).value + "%";
       }
       function select() {
@@ -4225,6 +4225,7 @@
         $(gm ? "gm" : "pl").hidden = false;
         bc.onmessage = ({ data: d }) => {
           if (d.status) $(gm ? "bridge" : "status").textContent = d.status;
+          if (d.status) $("engine").textContent = d.build ? "\u5B57\u5E55\u5F15\u64CE " + d.build : "\u65E7\u7248\u5B57\u5E55\u5F15\u64CE\uFF0C\u8BF7\u5237\u65B0\u623F\u95F4";
         };
         bc.postMessage({ cmd: "status" });
         if (!gm) {

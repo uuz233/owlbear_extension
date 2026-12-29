@@ -22,7 +22,7 @@ const audio = new Audio();
 audio.volume = 0.45;
 function report(s) {
   status = s;
-  bc.postMessage({ status });
+  bc.postMessage({ status, build: document.querySelector("script[data-build]")?.dataset.build });
 }
 function send(d) {
   return O.broadcast

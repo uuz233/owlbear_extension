@@ -21,7 +21,7 @@ function labels() {
   const mode = $("mode").value;
   $("area").hidden = mode === "fixed";
   $("hint").textContent = mode === "echo"
-    ? "左右交替，轻微倾斜。逐字亮起，整句淡出，最多保留三句。"
+    ? "左右交替，轻微倾斜。中文逐字、英文逐词亮起，整句淡出，最多保留三句。"
     : "左右交替出现，上下固定在指定高度。长句自动换行。";
   for (let id of ["x", "y", "spread"]) $(id + id).textContent = $(id).value + "%";
 }
@@ -82,6 +82,7 @@ O.onReady(async () => {
   $(gm ? "gm" : "pl").hidden = false;
   bc.onmessage = ({ data: d }) => {
     if (d.status) $(gm ? "bridge" : "status").textContent = d.status;
+    if(d.status) $("engine").textContent = d.build ? "字幕引擎 "+d.build : "旧版字幕引擎，请刷新房间";
   };
   bc.postMessage({ cmd: "status" });
   if (!gm) {

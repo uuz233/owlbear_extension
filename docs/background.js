@@ -4413,7 +4413,7 @@
       audio.volume = 0.45;
       function report(s) {
         status = s;
-        bc.postMessage({ status });
+        bc.postMessage({ status, build: document.querySelector("script[data-build]")?.dataset.build });
       }
       function send(d) {
         return lib_default.broadcast.sendMessage(channel, d, { destination: "REMOTE" }).catch(() => report("\u623F\u95F4\u53D1\u9001\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5"));
