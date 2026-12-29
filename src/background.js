@@ -74,31 +74,47 @@ function wrap(text,limit,measure){
 function echo(b,c,line,n){
   const [font,weight,stroke,alpha]=faces[c.face]||faces.gold;
   const s=b.width*c.size/100;
-  let step=g=>s*(/^[MW@%]$/.test(g)?1.15:/^[ilI.,!' ]$/.test(g)?.45:/^[ -~]$/.test(g)?.78:1.15);
-  let rows=wrap(line,.4*b.width/s).lines;
-  if(rows.length>3){
-    // Individual Owlbear items do not share kerning. Measure each glyph once
-    // and use identical advance widths for wrapping and positioning.
+  const word=/[A-Za-z0-9]/;
+  let step=g=>s*1.15,grid;
+  if(!word.test(line)){
+    let rows=wrap(line,.4*b.width/s).lines;
+    if(rows.length>3)rows=wrap(line,.61*b.width/s).lines;
+    grid=rows.map(chars);
+  }else{
     const ctx=globalThis.document?.createElement("canvas").getContext("2d");
     if(ctx)ctx.font=weight+" 100px "+font+", sans-serif";
-    const cache=new Map();
-    const advance=g=>{
-      if(!cache.has(g)){
-        let width;
-        if(!g.trim())width=.34;
-        else if(/^[ -~’“”–—…]$/u.test(g)){
-          const fallback=/[MWmw@%]/.test(g)?.91:/[ilI.,!']/.test(g)?.26:.56;
-          width=(ctx?.measureText(g).width/100 || fallback)+.035;
-        }else width=1.07;
-        cache.set(g,width);
+    const widths=new Map();
+    step=g=>{
+      if(!widths.has(g)){
+        const em=!g.trim()?.34:word.test(g)?(ctx?.measureText(g).width/100 || g.length*.56)+.045:1.15;
+        widths.set(g,s*em);
       }
-      return cache.get(g);
+      return widths.get(g);
     };
-    step=g=>s*advance(g);
-    rows=wrap(line,.64*b.width/s,advance).lines;
-    if(rows.length>4)rows=wrap(line,.80*b.width/s,advance).lines;
+    const paragraphs=line.split(/\r?\n/).map(p=>Array.from(
+      p.matchAll(/["“‘(]?[A-Za-z0-9]+(?:[’'‐‑-][A-Za-z0-9]+)*[.,!?;:…)"”’']*|[^A-Za-z0-9]+?(?=["“‘(]?[A-Za-z0-9]|$)/gu),
+      m=>word.test(m[0])?[m[0]]:chars(m[0])).flat());
+    function pack(limit){
+      const out=[];
+      for(const tokens of paragraphs){
+        let row=[],used=0;
+        for(const g of tokens){
+          if(!g.trim()&&!row.length)continue;
+          if(row.length&&used+step(g)>limit&&!/^[，。！？、；：]$/.test(g)){
+            while(row.length&&!row.at(-1).trim())row.pop();
+            out.push(row);row=[];used=0;
+            if(!g.trim())continue;
+          }
+          row.push(g);used+=step(g);
+        }
+        out.push(row);
+      }
+      return out;
+    }
+    grid=pack(.42*b.width);
+    if(grid.length>3)grid=pack(.64*b.width);
+    if(grid.length>4)grid=pack(.8*b.width);
   }
-  const grid=rows.map(chars);
   const w=Math.max(...grid.map(row=>row.reduce((x,g)=>x+step(g),0)));
   const h=grid.length*s*1.4;
   const angle=10*((n*.618034+.2)%1)-5;
@@ -115,7 +131,7 @@ function echo(b,c,line,n){
     for(const g of row){
       if(g.trim()){
         const item=buildText().name(tag).textType("PLAIN").plainText(g)
-          .width(2*s).height(2*s).padding(0).fontSize(s).fontFamily(font).fontWeight(weight)
+          .width(Math.max(2*s,step(g)*1.25+s)).height(2*s).padding(0).fontSize(s).fontFamily(font).fontWeight(weight)
           .fillColor(c.color||"#e8cf72").strokeColor("#191321").strokeWidth(s*stroke)
           .textAlign("LEFT").textAlignVertical("TOP").rotation(angle)
           .position({x:b.min.x+x+dx*co-dy*si,y:b.min.y+y+dx*si+dy*co})
@@ -123,7 +139,7 @@ function echo(b,c,line,n){
         records.push({item,floating:true,alpha,delay});
       }
       dx+=step(g);
-      delay+=/^[ -~]$/.test(g)?55:150;
+      if(g.trim())delay+=word.test(g)?240:150;
     }
   });
   // Leave reading time even for a long line in the short local preview.

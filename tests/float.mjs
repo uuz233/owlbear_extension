@@ -45,11 +45,11 @@ test('echo keeps glyph positions and handles CJK and emoji',()=>{
  const ctx=vm.createContext({buildText,tag:"test"});
  const rows=vm.runInContext(src.slice(src.indexOf('const faces'),src.indexOf('function enqueue'))+
  'place({width:1000,height:800,min:{x:0,y:0}},{mode:"echo",size:2.5,x:50,y:20},"风🌙AB",1)',ctx);
- assert.deepEqual(Array.from(rows,r=>r.delay),[0,150,300,355]);
+ assert.deepEqual(Array.from(rows,r=>r.delay),[0,150,300]);
  assert.ok(rows.every(r=>r.item.layer==="PROP"&&Math.abs(r.item.rotation)<=5));
  assert.ok(rows[0].item.position.x<rows[1].item.position.x);
 });
-test('long cues measure glyphs without shrinking or changing short cues',()=>{
+test('English reveals whole words and Chinese keeps grapheme timing',()=>{
  const src=readFileSync('src/background.js','utf8');
  const buildText=()=>new Proxy({},{get:(t,k)=>k==='build'?()=>t:function(v){t[k]=v;return this}});
  let calls=0;
@@ -57,12 +57,11 @@ test('long cues measure glyphs without shrinking or changing short cues',()=>{
  const ctx=vm.createContext({buildText,document,tag:"test"});
  const layout=vm.runInContext(src.slice(src.indexOf('const faces'),src.indexOf('function enqueue'))+
  'line=>echo({width:1000,height:800,min:{x:0,y:0}},{size:4,x:50,y:20},line,1)',ctx);
- layout("mini");
- assert.equal(calls,0);
+ const mixed=layout("夜风 don't turn-back, now!");
+ assert.deepEqual(Array.from(mixed,r=>r.item.plainText),["夜","风","don't","turn-back,","now!"]);
+ assert.deepEqual(Array.from(mixed,r=>r.delay),[0,150,300,540,780]);
  const rows=layout("mini ".repeat(16));
- assert.equal(calls,3);
- const [a,b]=rows.map(r=>r.item.position);
- assert.ok(Math.abs(Math.hypot(b.x-a.x,b.y-a.y)-37.4)<.01);
- assert.ok(rows.every(r=>r.item.fontSize===40));
- assert.equal(rows.length,64);
+ assert.equal(calls,4);
+ assert.ok(rows.every(r=>r.item.fontSize===40&&r.item.plainText==="mini"));
+ assert.equal(rows.length,16);
 });
