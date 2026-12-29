@@ -4583,14 +4583,18 @@
             }
             return;
           }
-          if (d.cmd === "preview" && d.id) {
-            render("\u96FE\u91CC\u4F20\u6765\u7B2C\u4E8C\u58F0\u6C7D\u7B1B\u3002", { [d.id]: { ...d.c, on: true } });
+          const sample = typeof d.t === "string" ? d.t.trim().slice(0, 240) : "";
+          if (d.cmd === "preview" && d.id && sample) {
+            render(sample, { [d.id]: { ...d.c, on: true } });
             const v = version;
             setTimeout(() => {
               if (version === v) render(last);
             }, 4e3);
           }
-          if (d.cmd === "demo") push("\u96FE\u91CC\u4F20\u6765\u7B2C\u4E8C\u58F0\u6C7D\u7B1B\u3002");
+          if (d.cmd === "demo" && sample) {
+            if (last === sample) render(sample);
+            push(sample);
+          }
           if (d.cmd === "clear") {
             push("");
             desk({ kind: "clear" });

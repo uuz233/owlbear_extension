@@ -4228,6 +4228,30 @@
           bind("leave", () => bc.postMessage({ cmd: "leave" }));
           return;
         }
+        const draft = "moon:sample:" + lib_default.room.id + ":" + lib_default.player.id;
+        const sample = $("sample");
+        try {
+          sample.value = localStorage.getItem(draft) || "";
+        } catch {
+        }
+        sample.oninput = () => {
+          try {
+            localStorage.setItem(draft, sample.value);
+          } catch {
+            say("\u6D4F\u89C8\u5668\u7981\u6B62\u672C\u5730\u4FDD\u5B58\uFF0C\u4ECD\u53EF\u9884\u89C8\u548C\u53D1\u9001");
+          }
+        };
+        function sendSample(cmd) {
+          const id = $("maps").value;
+          if (!id) return say("\u8BF7\u5148\u9009\u62E9\u5730\u56FE");
+          const t = sample.value.trim();
+          if (!t) {
+            sample.focus();
+            return say("\u8BF7\u5148\u586B\u5199\u6D4B\u8BD5\u5B57\u5E55");
+          }
+          bc.postMessage({ cmd, id, c: form(), t });
+          say(cmd === "preview" ? "\u4EC5\u5728\u672C\u673A\u9884\u89C8" : "\u5DF2\u53D1\u9001\u5230\u542F\u7528\u7684\u5730\u56FE");
+        }
         $("maps").onchange = select;
         $("x").oninput = $("y").oninput = labels;
         bind("refresh", load);
@@ -4243,7 +4267,8 @@
           for (const k of ["x", "y"])
             $(k).value = 100 * (p[k] - b.min[k]) / (b.max[k] - b.min[k]);
           labels();
-          bc.postMessage({ cmd: "preview", id, c: form() });
+          if (sample.value.trim()) sendSample("preview");
+          else say("\u4F4D\u7F6E\u5DF2\u66F4\u65B0\uFF0C\u586B\u5199\u6D4B\u8BD5\u5B57\u5E55\u540E\u53EF\u9884\u89C8");
         });
         bind("save", async () => {
           const id = $("maps").value;
@@ -4262,7 +4287,8 @@
           bind(id, () => {
             if (cmd === "demo" && !maps.some((m) => cfg[m.id]?.on))
               return say("\u8BF7\u5148\u4FDD\u5B58\u4E00\u4E2A\u542F\u7528\u7684\u4F4D\u7F6E");
-            bc.postMessage({ cmd, id: $("maps").value, c: form() });
+            if (cmd === "clear") return bc.postMessage({ cmd });
+            sendSample(cmd);
           });
         lib_default.scene.onReadyChange((ok) => {
           if (ok) load();
