@@ -1,15 +1,15 @@
 {
   "name": "月幕 · Battle Lyrics",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "manifest_version": 1,
   "description": "在多张地图上同步战斗字幕与桌面音频",
   "icon": "https://uuz233.github.io/owlbear_extension/moon.svg",
   "action": {
     "title": "月幕",
     "icon": "https://uuz233.github.io/owlbear_extension/moon.svg",
-    "popover": "https://uuz233.github.io/owlbear_extension/panel.html?v=120",
+    "popover": "https://uuz233.github.io/owlbear_extension/panel.html?v=121",
     "height": 650,
     "width": 350
   },
-  "background_url": "https://uuz233.github.io/owlbear_extension/background.html?v=120"
+  "background_url": "https://uuz233.github.io/owlbear_extension/background.html?v=121"
 }
