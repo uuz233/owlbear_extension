@@ -233,14 +233,18 @@ O.onReady(async () => {
       }
       return;
     }
-    if (d.cmd === "preview" && d.id) {
-      render("雾里传来第二声汽笛。", { [d.id]: { ...d.c, on: true } });
+    const sample = typeof d.t === "string" ? d.t.trim().slice(0, 240) : "";
+    if (d.cmd === "preview" && d.id && sample) {
+      render(sample, { [d.id]: { ...d.c, on: true } });
       const v = version;
       setTimeout(() => {
         if (version === v) render(last);
       }, 4000);
     }
-    if (d.cmd === "demo") push("雾里传来第二声汽笛。");
+    if (d.cmd === "demo" && sample) {
+      if (last === sample) render(sample);
+      push(sample);
+    }
     if (d.cmd === "clear") {
       push("");
       desk({ kind: "clear" });

@@ -9,7 +9,13 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
  c.route('https://uuz233.github.io/**',lambda r:r.fulfill(path='docs/'+r.request.url.split('?')[0].split('/')[-1]))
  p=c.new_page();p.on('pageerror',lambda e:print('ERROR',e));p.goto('https://test.invalid/')
  f=p.frames[2];p.wait_for_timeout(600);print(f.locator('body').inner_text(),p.evaluate('unknown'))
+ f.fill('#sample','第一行\n第二行');f.click('#test');p.wait_for_timeout(500)
+ assert p.evaluate("Object.values(local)[0].text.plainText")=='第一行\n第二行'
+ assert p.evaluate("out.length")==0
+ f.evaluate("location.reload()");p.wait_for_timeout(650)
+ assert f.input_value('#sample')=='第一行\n第二行'
  f.click('#save');f.select_option('#maps','bb');f.eval_on_selector('#y','e=>e.value=25');f.click('#save');f.click('#demo');p.wait_for_timeout(800)
+ assert p.evaluate("out.at(-1).t")=='第一行\n第二行'
  print(p.evaluate('out'));assert p.evaluate('Object.values(local).map(i=>i.position.y)')==[630,150]
  assert p.evaluate('Object.values(local).every(i=>i.disableHit&&i.text.style.fillOpacity===1)')
  f.click('#clear');p.wait_for_timeout(300);assert p.evaluate('Object.keys(local).length')==0

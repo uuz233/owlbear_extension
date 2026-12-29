@@ -85,6 +85,29 @@ O.onReady(async () => {
     bind("leave", () => bc.postMessage({ cmd: "leave" }));
     return;
   }
+  const draft = "moon:sample:" + O.room.id + ":" + O.player.id;
+  const sample = $("sample");
+  try {
+    sample.value = localStorage.getItem(draft) || "";
+  } catch {}
+  sample.oninput = () => {
+    try {
+      localStorage.setItem(draft, sample.value);
+    } catch {
+      say("浏览器禁止本地保存，仍可预览和发送");
+    }
+  };
+  function sendSample(cmd) {
+    const id = $("maps").value;
+    if (!id) return say("请先选择地图");
+    const t = sample.value.trim();
+    if (!t) {
+      sample.focus();
+      return say("请先填写测试字幕");
+    }
+    bc.postMessage({ cmd, id, c: form(), t });
+    say(cmd === "preview" ? "仅在本机预览" : "已发送到启用的地图");
+  }
   $("maps").onchange = select;
   $("x").oninput = $("y").oninput = labels;
   bind("refresh", load);
@@ -101,7 +124,8 @@ O.onReady(async () => {
     for (const k of ["x", "y"])
       $(k).value = (100 * (p[k] - b.min[k])) / (b.max[k] - b.min[k]);
     labels();
-    bc.postMessage({ cmd: "preview", id, c: form() });
+    if (sample.value.trim()) sendSample("preview");
+    else say("位置已更新，填写测试字幕后可预览");
   });
   bind("save", async () => {
     const id = $("maps").value;
@@ -120,7 +144,8 @@ O.onReady(async () => {
     bind(id, () => {
       if (cmd === "demo" && !maps.some((m) => cfg[m.id]?.on))
         return say("请先保存一个启用的位置");
-      bc.postMessage({ cmd, id: $("maps").value, c: form() });
+      if (cmd === "clear") return bc.postMessage({ cmd });
+      sendSample(cmd);
     });
   O.scene.onReadyChange((ok) => {
     if (ok) load();
