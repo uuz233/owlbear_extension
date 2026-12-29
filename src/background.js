@@ -46,10 +46,10 @@ const segmenter = typeof Intl.Segmenter === "function"
 function chars(text){
   return segmenter ? Array.from(segmenter.segment(text),p=>p.segment) : Array.from(text);
 }
-function wrap(text,limit){
+function wrap(text,limit,measure){
   let width=0;
   const lines=[];
-  const unit=g=>/^[MW@%]$/.test(g)?1.05:/^[ -~]$/.test(g)?.68:1.06;
+  const unit=measure || (g=>/^[MW@%]$/.test(g)?1.05:/^[ -~]$/.test(g)?.68:1.06);
   for(const paragraph of text.split(/\r?\n/)){
     let row="", used=0;
     function flush(){
@@ -74,9 +74,30 @@ function wrap(text,limit){
 function echo(b,c,line,n){
   const [font,weight,stroke,alpha]=faces[c.face]||faces.gold;
   const s=b.width*c.size/100;
-  const step=g=>s*(/^[MW@%]$/.test(g)?1.15:/^[ilI.,!' ]$/.test(g)?.45:/^[ -~]$/.test(g)?.78:1.15);
+  let step=g=>s*(/^[MW@%]$/.test(g)?1.15:/^[ilI.,!' ]$/.test(g)?.45:/^[ -~]$/.test(g)?.78:1.15);
   let rows=wrap(line,.4*b.width/s).lines;
-  if(rows.length>3)rows=wrap(line,.61*b.width/s).lines;
+  if(rows.length>3){
+    // Individual Owlbear items do not share kerning. Measure each glyph once
+    // and use identical advance widths for wrapping and positioning.
+    const ctx=globalThis.document?.createElement("canvas").getContext("2d");
+    if(ctx)ctx.font=weight+" 100px "+font+", sans-serif";
+    const cache=new Map();
+    const advance=g=>{
+      if(!cache.has(g)){
+        let width;
+        if(!g.trim())width=.34;
+        else if(/^[ -~’“”–—…]$/u.test(g)){
+          const fallback=/[MWmw@%]/.test(g)?.91:/[ilI.,!']/.test(g)?.26:.56;
+          width=(ctx?.measureText(g).width/100 || fallback)+.035;
+        }else width=1.07;
+        cache.set(g,width);
+      }
+      return cache.get(g);
+    };
+    step=g=>s*advance(g);
+    rows=wrap(line,.64*b.width/s,advance).lines;
+    if(rows.length>4)rows=wrap(line,.80*b.width/s,advance).lines;
+  }
   const grid=rows.map(chars);
   const w=Math.max(...grid.map(row=>row.reduce((x,g)=>x+step(g),0)));
   const h=grid.length*s*1.4;
