@@ -4399,7 +4399,6 @@
       var gm;
       var ready;
       var anchors = {};
-      var ids = [];
       var version = 0;
       var queue = Promise.resolve();
       var last = "";
@@ -4422,72 +4421,107 @@
       function desk(d) {
         window.postMessage({ moonOut: { ...d, room } }, location.origin);
       }
-      function render(line, config = anchors) {
+      var faces = {
+        bold: ["Roboto", 700, 0.09, 1],
+        serif: ["serif", 400, 0.045, 0.94],
+        light: ["sans-serif", 300, 0.04, 0.72],
+        mono: ["monospace", 700, 0.13, 1]
+      };
+      var cue = 0;
+      var preview = 0;
+      var timer;
+      var live = /* @__PURE__ */ new Map();
+      function place(b, c, line, n) {
+        const floating = c.mode === "float";
+        const [font, weight, stroke, alpha] = faces[c.face] || faces.bold;
+        const clamp = (x2, m) => Math.max(m, Math.min(1 - m, x2));
+        const spread = (c.spread || 70) / 100;
+        const rows = line.split("\n");
+        const units = Math.max(...rows.map((r) => Array.from(r).reduce((a, ch) => a + (ch.charCodeAt(0) < 128 ? 0.72 : 1.05), 0)));
+        const size = b.width * c.size / 100;
+        const s = floating ? Math.min(size * (0.9 + 0.2 * (n * 0.37 % 1)), b.width * 0.9 / (units + 2), b.height * 0.65 / (rows.length * 1.6 + 1)) : size;
+        const w = floating ? Math.min(0.94 * b.width, (units + 2) * s) : 0.94 * b.width;
+        const h = floating ? (rows.length * 1.6 + 1) * s : s * 4;
+        function offset(center, margin, fraction) {
+          const low = clamp(center - spread / 2, margin), high = clamp(center + spread / 2, margin);
+          return low + (high - low) * fraction;
+        }
+        const x = floating ? offset(c.x / 100, w / b.width / 2 + 0.01, n * 0.618034 % 1) : c.x / 100;
+        const y = floating ? offset(c.y / 100, h / b.height / 2 + 0.04, n * 0.414214 % 1) : c.y / 100;
+        const item = buildText().name(tag).textType("PLAIN").plainText(line).width(w).height(h).padding(0).fontSize(s).fontFamily(font).fontWeight(weight).fillColor(c.color).strokeColor("#090810").strokeWidth(s * stroke).textAlign("CENTER").textAlignVertical("MIDDLE").position({ x: b.min.x + b.width * x - w / 2, y: b.min.y + b.height * y - h / 2 }).layer(floating ? "PROP" : "TEXT").locked(true).disableHit(true).fillOpacity(0).strokeOpacity(0).build();
+        return { item, floating, alpha: alpha * (floating ? 0.86 : 1), drift: floating ? Math.min(s, b.height * 0.028) : 0 };
+      }
+      function enqueue(fn) {
+        queue = queue.then(fn).catch((e) => report("\u5B57\u5E55\u9519\u8BEF " + e.message));
+      }
+      async function remove(keys) {
+        if (!keys.length) return;
+        await lib_default.scene.local.deleteItems(keys);
+        keys.forEach((k) => live.delete(k));
+      }
+      async function tick() {
+        if (!ready || !live.size) return;
+        const now = performance.now(), expired = [], updates = [];
+        for (const [id, r] of live) {
+          if (now >= r.end) expired.push(id);
+          else if (r.floating || !r.done) updates.push(id);
+        }
+        await remove(expired);
+        if (updates.length && ready) await lib_default.scene.local.updateItems(updates, (items) => {
+          for (const i of items) {
+            const r = live.get(i.id);
+            if (!r) continue;
+            const age = now - r.born;
+            const t = Math.min(1, age / (r.floating ? 1100 : 280), (r.end - now) / 1800);
+            const a = r.alpha * t * t * (3 - 2 * t);
+            i.text.style.fillOpacity = i.text.style.strokeOpacity = a;
+            i.position.y = r.item.position.y - r.drift * Math.min(1, age / 6500);
+            r.done = t === 1;
+          }
+        });
+        schedule();
+      }
+      function schedule() {
+        if (!timer && [...live.values()].some((r) => r.floating || !r.done))
+          timer = setTimeout(() => {
+            timer = null;
+            enqueue(tick);
+          }, 65);
+      }
+      function render(line, config = anchors, trail = false, n = cue) {
         const v = ++version;
-        queue = queue.then(async () => {
+        enqueue(async () => {
           if (!ready || v !== version) return;
-          if (ids.length) {
-            if (!line) {
-              for (const a of [0.6, 0.25]) {
-                if (v !== version) return;
-                await lib_default.scene.local.updateItems(
-                  ids,
-                  (arr) => arr.forEach((i) => {
-                    i.text.style.fillOpacity = a;
-                    i.text.style.strokeOpacity = a;
-                  })
-                );
-                await new Promise((r) => setTimeout(r, 50));
-              }
-            }
-            await lib_default.scene.local.deleteItems(ids);
-            ids = [];
+          const old = [];
+          for (const [id, r] of live) {
+            if (trail && line && r.floating && n - r.cue < 3 && n > r.cue)
+              r.end = Math.min(r.end, performance.now() + 1800);
+            else old.push(id);
           }
-          if (!line) return;
-          const maps = await lib_default.scene.items.getItems(
-            (i) => i.type === "IMAGE" && i.layer === "MAP" && i.visible && config[i.id]?.on
-          );
-          const items = await Promise.all(
-            maps.map(async (m) => {
-              const b = await lib_default.scene.items.getItemBounds([m.id]), c = config[m.id];
-              const s = b.width * c.size / 100, w = 0.94 * b.width, h = s * 4;
-              return buildText().name(tag).textType("PLAIN").plainText(line.slice(0, 320)).width(w).height(h).fontSize(s).fontWeight(700).fillColor(c.color).strokeColor("#090810").strokeWidth(s * 0.09).textAlign("CENTER").textAlignVertical("MIDDLE").position({
-                x: b.min.x + b.width * c.x / 100 - w / 2,
-                y: b.min.y + b.height * c.y / 100 - h / 2
-              }).layer("TEXT").locked(true).disableHit(true).fillOpacity(0.1).strokeOpacity(0.1).build();
-            })
-          );
-          if (!items.length || v !== version) return;
-          ids = items.map((i) => i.id);
-          await lib_default.scene.local.addItems(items);
-          for (const a of [0.32, 0.62, 0.85, 1]) {
-            await new Promise((r) => setTimeout(r, 70));
-            if (v !== version) return;
-            await lib_default.scene.local.updateItems(
-              ids,
-              (arr) => arr.forEach((i) => {
-                i.text.style.fillOpacity = a;
-                i.text.style.strokeOpacity = a;
-              })
-            );
-          }
-        }).catch((e) => {
-          ids = [];
-          report("\u5B57\u5E55\u9519\u8BEF " + e.message);
+          await remove(old);
+          if (!line || !ready || v !== version) return;
+          const maps = await lib_default.scene.items.getItems((i) => i.type === "IMAGE" && i.layer === "MAP" && i.visible && config[i.id]?.on);
+          const records = await Promise.all(maps.map(async (m) => place(await lib_default.scene.items.getItemBounds([m.id]), config[m.id], line, n)));
+          if (!records.length || v !== version) return;
+          await lib_default.scene.local.addItems(records.map((r) => r.item));
+          const born = performance.now();
+          for (const r of records) live.set(r.item.id, { ...r, born, end: Infinity, cue: n });
+          schedule();
         });
       }
-      function show(t) {
+      function show(t, n) {
         clearTimeout(expiry);
-        if (t !== last) {
+        if (t !== last || n !== cue || !t) {
           last = t;
-          render(t);
+          cue = n;
+          render(t, anchors, true);
         }
-        if (t) expiry = setTimeout(() => show(""), 6500);
+        if (t) expiry = setTimeout(() => show("", cue), 6500);
       }
-      function push(t) {
+      function push(t, force = false) {
         const targets = Object.keys(anchors).filter((k) => anchors[k]?.on);
-        show(t);
-        send({ kind: "line", t, targets });
+        show(t, cue + Number(force || t !== last));
+        send({ kind: "line", t, targets, n: cue });
       }
       function closeAudio() {
         if (pc) pc.close();
@@ -4515,7 +4549,8 @@
         ready = ok;
         version++;
         anchors = {};
-        ids = [];
+        live.clear();
+        clearTimeout(expiry);
         last = "";
         if (!ok) return;
         const old = await lib_default.scene.local.getItems(
@@ -4532,6 +4567,7 @@
         lib_default.scene.onReadyChange(initialise);
         await initialise(await lib_default.scene.isReady());
         lib_default.scene.onMetadataChange((m) => {
+          if (JSON.stringify(anchors) === JSON.stringify(m[key] || {})) return;
           anchors = m[key] || {};
           render(last);
         });
@@ -4557,7 +4593,7 @@
           }
           if (player.role !== "GM" || gm) return;
           if (d.kind === "line" && typeof d.t === "string" && Array.isArray(d.targets))
-            show(d.targets.some((id) => anchors[id]?.on) ? d.t : "");
+            show(d.targets.some((id) => anchors[id]?.on) ? d.t : "", Number.isSafeInteger(d.n) ? d.n : cue + Number(d.t !== last));
           if (d.kind === "offer" && listen)
             connect(d, from).catch((e) => report(e.message));
           if (d.kind === "end" && from === activeGM) {
@@ -4585,15 +4621,14 @@
           }
           const sample = typeof d.t === "string" ? d.t.trim().slice(0, 240) : "";
           if (d.cmd === "preview" && d.id && sample) {
-            render(sample, { [d.id]: { ...d.c, on: true } });
+            render(sample, { [d.id]: { ...d.c, on: true } }, false, ++preview);
             const v = version;
             setTimeout(() => {
               if (version === v) render(last);
             }, 4e3);
           }
           if (d.cmd === "demo" && sample) {
-            if (last === sample) render(sample);
-            push(sample);
+            push(sample, true);
           }
           if (d.cmd === "clear") {
             push("");

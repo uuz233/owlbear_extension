@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><link rel="stylesheet" href="style.css" /><title>
     月幕
   </title>
-  <h2>☾　月幕　·　Battle Lyrics</h2>
+  <h2>☾　月幕　·　Battle Lyrics · 1.1</h2>
   <output id="status">等待 Owlbear 房间…</output>
   <main hidden id="gm">
     <section>
@@ -12,6 +12,15 @@
         ><button id="refresh">刷新</button>
       </div>
       <label><input type="checkbox" id="on" checked /> 在这张地图上显示</label>
+      <div class="row"><label for="mode">位置</label><select style="flex:1" id="mode">
+        <option value="fixed">固定位置</option><option value="float">背景浮现 · 逐句换位</option></select></div>
+      <div class="row"><label for="face">字效</label><select style="flex:1" id="face">
+        <option value="bold">粗黑 · 清晰描边</option><option value="serif">衬线 · 柔和细描边</option>
+        <option value="light">细黑 · 半透明</option><option value="mono">等宽 · 加粗重描边</option></select></div>
+      <div id="area" hidden>
+        <small>左右、上下指定中心。散布范围按地图宽高计算，文字在棋子后方缓慢上浮。</small>
+        <div class="row"><label for="spread">散布</label><input id="spread" type="range" min="10" max="100" step="5"><span id="spreadspread"></span></div>
+      </div>
       <div class="row">
         <label for="x">左右</label
         ><input id="x" type="range" min="0" max="100" value="50" /><span
@@ -42,7 +51,7 @@
         ><button id="test">本机预览</button>
       </div>
       <button class="main" id="save" style="width: 100%">
-        保存这张图的位置
+        保存这张图的设置
       </button>
       <small id="count"></small>
     </section>
@@ -67,5 +76,5 @@
       </p>
     </section>
   </main>
-  <script src="panel.js?v=101"></script>
+  <script src="panel.js?v=110"></script>
 </html>
